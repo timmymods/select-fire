@@ -1,0 +1,4 @@
+/target/
+/package/select-fire/libselect_fire.so
+*.log
+/select-fire-*.zip

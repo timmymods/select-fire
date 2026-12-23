@@ -1,0 +1,6 @@
+name = "Select Fire"
+version = "0.1.0"
+author = "Select Fire contributors"
+description = "Selectable semi-auto and burst fire for compatible weapons"
+library = "libselect_fire.so"
+enabled = false
