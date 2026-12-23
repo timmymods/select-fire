@@ -23,7 +23,7 @@ To uninstall, close the game and remove the `select-fire` folder from the mods d
 
 - Controller: tap D-pad right with a supported weapon equipped, on foot or as a passenger. In the weapon wheel, highlight a supported weapon and tap D-pad right. A pending sticky-bomb detonation takes priority. Holding D-pad right continues to open character switching.
 - Keyboard: tap **T** with a supported weapon equipped or highlighted in the weapon wheel. Modified shortcuts such as Alt+T are passed to the game.
-- Mode choice while browsing a vehicle trunk is intentionally unavailable: the game does not reliably expose the highlighted stored weapon instance to the mod. Take the weapon out and change it outside the trunk.
+- While browsing a vehicle trunk on foot, you can select and take weapons as usual, but Select Fire cannot change the mode of a stored weapon there. The mod cannot reliably identify the exact stored copy until it is equipped.
 - Burst caps a held trigger at three rounds; releasing it early can fire fewer than three.
 
 ## Settings
@@ -46,7 +46,8 @@ The `package/` directory then contains the installable layout. The mod's assets 
 
 ## Current limitations
 
-- Weapon selection and fire-mode changes in vehicle trunks are disabled until stored instances can be identified reliably. The wheel may take a moment to recognize a newly equipped gun.
+- **Stored weapons and first equip:** Select Fire does not change fire modes while you browse a vehicle trunk; normal weapon selection and taking a weapon out still work. For example, if you have no longarm equipped and highlight a stored M4, pressing D-pad right before closing the wheel may do nothing. Select the M4, release LB to equip it, then reopen the wheel and press D-pad right. This gives the mod a reliable identity for that specific weapon. The same close-and-reopen step may be necessary when a newly selected gun has not yet been identified in a seated vehicle wheel.
+- The seated vehicle-wheel fix avoids mistaking a motorbike wheel for a trunk. Identifying duplicate copies before equipping them remains an unresolved edge case.
 - Appearance/heat HUD positioning is based on observed game state. Rare incidental events may cause an incorrect vertical shift.
 - Compatibility and behavior on game or PengVIn versions other than those listed above have not been established.
 - The controller binding is not yet configurable. Keyboard customization supports a single letter or digit, without modifiers.
