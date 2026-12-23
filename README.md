@@ -31,7 +31,7 @@ To uninstall, close the game and remove the `select-fire` folder from the mods d
 
 ## Controls
 
-- Controller: tap D-pad right with a supported weapon equipped, on foot or as a passenger. In the weapon wheel, highlight a supported weapon and tap D-pad right. A pending sticky-bomb detonation takes priority. Holding D-pad right continues to open character switching.
+- Controller: tap D-pad right with a supported weapon equipped, on foot or as a passenger. In the weapon wheel, highlight a supported weapon and tap D-pad right. A pending sticky-bomb detonation takes priority. Other button combinations are left for the game and other mods. Holding D-pad right continues to open character switching.
 - Keyboard: tap **T** by default with a supported weapon equipped or highlighted in the weapon wheel. You can change the key in Settings below. Modified shortcuts such as Alt+T are passed to the game.
 - While browsing a vehicle trunk on foot, you can select and take weapons as usual, but Select Fire cannot change the mode of a stored weapon there. The mod cannot reliably identify the exact stored copy until it is equipped.
 - Burst caps a held trigger at three rounds; releasing it early can fire fewer than three.
