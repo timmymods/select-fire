@@ -330,6 +330,11 @@ fn gun_snapshot(h:Host,p:[u64;2],held_weapon:u32,previous:&[Option<GunInstance>;
  if let Some(item)=held{for i in [0usize,1,4,6]{if slots[i].is_none()&&previous[i]==Some(item){slots[i]=Some(item);break}}}
  (held,slots)}
 fn resolve_slot_instance(trunk:bool,found:Option<GunInstance>,gun:u32)->Option<GunInstance>{if trunk{return None}found.filter(|item|item.gun==gun)}
+// A seated vehicle wheel can expose multiple choices without the player
+// accessing a trunk. Unknown seat state stays conservative.
+fn storage_wheel_candidate(vehicle:Option<bool>,candidate:u32,slot:u8,focus:u32,total:u32)->bool{
+ vehicle!=Some(true)&&candidate!=0&&matches!(slot,1|2|5|7)&&focus.checked_add(1)==Some(slot as u32)&&total>1&&total<1000
+}
 fn unique_instance(trunk:bool,gun:u32,slots:&[Option<GunInstance>;8],held:Option<GunInstance>)->Option<GunInstance>{
  if trunk{return None}
  let mut found=None;
@@ -488,7 +493,7 @@ impl NativeMod for SelectFire{
     s.preview_slot=0;s.preview_id=0;
     ();s.hover_slot=slot;s.last_candidate=candidate;s.slot_since=Instant::now();}
    if candidate!=s.carried_for||s.carried_check_at.elapsed()>Duration::from_secs(1){s.carried_for=if candidate!=0&&is_carried(self.host,p,candidate){candidate}else{0};s.carried_check_at=Instant::now();}
-   if let Ok(c)=UI_ITEM_COUNTERS.try_lock(){if let Some((f,_,_,_,total))=*c{if candidate!=0&&matches!(slot,1|2|5|7)&&f+1==slot as u32&&total>1&&total<1000{s.trunk_context=true;}}}
+   if let Ok(c)=UI_ITEM_COUNTERS.try_lock(){if let Some((f,_,_,_,total))=*c{if storage_wheel_candidate(vehicle,candidate,slot,f,total){s.trunk_context=true;}}}
    s.hover_instance=if candidate!=0&&candidate==s.carried_for&&s.slot_since.elapsed()>=Duration::from_millis(350)&&(1..=8).contains(&slot){wheel_instance(&s,(slot-1) as usize,candidate)}else{None};s.hover=if s.hover_instance.is_some(){candidate}else{0};
    if (1..=8).contains(&slot)&&candidate!=0&&s.slot_since.elapsed()>=Duration::from_millis(350){let idx=(slot-1) as usize;
     // A name confirmed by the wheel can be shown while browsing trunk storage,
@@ -585,6 +590,8 @@ impl NativeMod for SelectFire{
 }
 declare_mod!(SelectFire);
 #[cfg(test)]mod tests{use super::*;
+ #[test]fn seated_wheel_is_not_mistaken_for_trunk(){assert!(!storage_wheel_candidate(Some(true),0x58a6daa2,1,0,12));assert!(storage_wheel_candidate(Some(false),0x58a6daa2,1,0,12));assert!(storage_wheel_candidate(None,0x58a6daa2,1,0,12));assert!(!storage_wheel_candidate(Some(false),0x58a6daa2,1,0,1));assert!(!storage_wheel_candidate(Some(false),0x58a6daa2,1,u32::MAX,12));}
+
  #[test]fn title_build_guard_rejects_unknown_metadata(){assert!(supported_title(SUPPORTED_TITLE_TIMESTAMP,SUPPORTED_TITLE_IMAGE_SIZE));assert!(!supported_title(0,SUPPORTED_TITLE_IMAGE_SIZE));assert!(!supported_title(SUPPORTED_TITLE_TIMESTAMP,0));assert!(!supported_title(SUPPORTED_TITLE_TIMESTAMP+1,SUPPORTED_TITLE_IMAGE_SIZE));}
  #[test]fn hook_register_reads_fail_closed(){
   use pengvin_mod::{Utf8,hooks::MemoryApi};
