@@ -2,6 +2,16 @@
 
 Choose semi-auto, full-auto, or (for supported weapons) three-round burst. Fire modes are remembered separately for the active character and identifiable weapon instance. A weapon-wheel badge and ammunition-HUD badge show the selected mode. The mod includes selector clicks recorded for the project.
 
+## See it in action
+
+Change fire modes for supported weapons from the weapon wheel:
+
+![Changing fire modes in the weapon wheel](docs/media/weapon-wheel.webp)
+
+Switch modes on foot and see the current mode beside the ammo counter:
+
+![Switching fire modes and firing on foot](docs/media/on-foot.webp)
+
 ## Compatibility
 
 - Linux x86-64, PengVIn 0.3.1 with its native mod loader.
