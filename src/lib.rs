@@ -93,7 +93,8 @@ unsafe fn filter_mouse_fire_inner(){
 
 static HUD_TRACE_SAMPLE:AtomicU64=AtomicU64::new(0);
 static HUD_TRACE_COUNTS:LazyLock<Mutex<HashMap<u32,u32>>>=LazyLock::new(||Mutex::new(HashMap::new()));
-static UI_WANTED:AtomicU64=AtomicU64::new(1);
+static UI_WANTED:AtomicU64=AtomicU64::new(0);
+static UI_HOOK_FAILED:AtomicBool=AtomicBool::new(false);
 // Sample the player's law component only during our own wanted native call.
 static LAW_CAPTURE_ACTIVE:AtomicBool=AtomicBool::new(false);
 static LAW_HEAT_BYTE:AtomicU64=AtomicU64::new(u64::MAX);
@@ -163,14 +164,14 @@ unsafe extern "C" fn capture_law_component(_:usize,raw:*mut Regs){
  if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_law_component_inner(raw)})).is_err(){LAW_CAPTURE_ACTIVE.store(false,Ordering::Release);LAW_HEAT_BYTE.store(u64::MAX,Ordering::Release);}
 }
 unsafe extern "C" fn capture_wheel(_:usize,raw:*mut Regs){
- if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_wheel_inner(raw)})).is_err(){UI_RESULT.store(0,Ordering::Release);UI_WANTED.store(0,Ordering::Release);}
+ if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_wheel_inner(raw)})).is_err(){UI_RESULT.store(0,Ordering::Release);UI_HOOK_FAILED.store(true,Ordering::Release);UI_WANTED.store(0,Ordering::Release);}
 }
 // The timestamp matches PengVIn's own 1.0.2.1 script hook; the image size
 // was independently verified from the supported executable's PE header.
 const SUPPORTED_TITLE_TIMESTAMP:u32=1_794_606_036;
 const SUPPORTED_TITLE_IMAGE_SIZE:u32=0x0b06_d000;
 fn supported_title(timestamp:u32,size:u32)->bool{timestamp==SUPPORTED_TITLE_TIMESTAMP&&size==SUPPORTED_TITLE_IMAGE_SIZE}
-fn setup_ui(h:Host)->bool{UI_WANTED.store(1,Ordering::Release);let base=h.title_base();let _=UI_MEMORY.set(h.memory());MOUSE_KEY_BASE.store(base as u64,Ordering::Release);
+fn setup_ui(h:Host)->bool{UI_HOOK_FAILED.store(false,Ordering::Release);UI_WANTED.store(0,Ordering::Release);let base=h.title_base();let _=UI_MEMORY.set(h.memory());MOUSE_KEY_BASE.store(base as u64,Ordering::Release);
  let sig=[0x56,0x57,0x53,0x48,0x83,0xec,0x40];let mut got=[0u8;7];
  let key_ok=h.memory().read(base+0x05457890,&mut got)&&got==sig&&unsafe{h.hooks().stage_entry(base+0x05457890,&sig,Some(filter_mouse_fire),None,0,Some(&MOUSE_KEY_BLOCK))};
  if !key_ok{h.log(LogLevel::Warn,"Select Fire: mouse input hook unavailable; refusing to enable the mod for safety");return false}
@@ -453,6 +454,7 @@ fn apply_cached_pad_filter(p:&mut Pad,mask:u64){
  // unmodified input callback suppressed a plain D-pad tap.
  if mask&PAD_BLOCK_RIGHT!=0&&original_buttons&!(PAD_DPAD_RIGHT|PAD_LEFT_SHOULDER)==0{p.buttons&=!PAD_DPAD_RIGHT;}
 }
+fn wheel_capture_needed(wheel:Option<bool>,lb:bool,tab:bool,was_enabled:bool)->bool{lb||tab||wheel==Some(true)||(wheel.is_none()&&was_enabled)}
 fn plain_selector_chord(buttons:u32,wheel:bool)->bool{
  let allowed=PAD_DPAD_RIGHT|if wheel{PAD_LEFT_SHOULDER}else{0};
  buttons&!allowed==0
@@ -460,14 +462,15 @@ fn plain_selector_chord(buttons:u32,wheel:bool)->bool{
 fn is_first_connected_pad(slot:u32,mut is_connected:impl FnMut(u32)->bool)->bool{
  slot<4&&(0..slot).all(|i|!is_connected(i))
 }
-struct SelectFire{host:Host,state:Mutex<State>,overlay_cache:Mutex<Option<OverlaySnapshot>>,player_ready:AtomicBool,pad_block:AtomicU64,active_pad:AtomicU64,pad_reset:AtomicBool,click_worker:Mutex<Option<std::thread::JoinHandle<()>>>}
+struct SelectFire{host:Host,state:Mutex<State>,overlay_cache:Mutex<Option<OverlaySnapshot>>,player_ready:AtomicBool,wheel_pad_held:AtomicBool,pad_block:AtomicU64,active_pad:AtomicU64,pad_reset:AtomicBool,click_worker:Mutex<Option<std::thread::JoinHandle<()>>>}
 impl NativeMod for SelectFire{
  const HAS_GAMEPAD_LISTENER:bool=true; const HAS_KEY_LISTENER:bool=true; const HAS_MOUSE_LISTENER:bool=true; const HAS_OVERLAY:bool=true;
- fn init(h:Host)->Result<Self,String>{if !supported_title(h.title_timestamp(),h.title_image_size()){return Err("Select Fire: unsupported title build; no hooks installed".into())}let config=settings_text(Path::new(h.data_dir()),Path::new(h.mod_dir()));let _=SETTINGS.set(parse_settings(&config));for id in [PED,SELECTED,SHOOTING,IN_VEHICLE,CURRENT_GUID,CLIP_AMMO,GUID_AT_ATTACH,INV_OF_PED,INV_ITEM]{if !h.natives().exists(id){return Err(format!("native {id:x} unavailable"))}}if !setup_ui(h){return Err("weapon wheel hooks unavailable".to_string())}let path=Path::new(h.data_dir()).join("fire-modes-by-instance.txt");let modes=load(&path);let (click_sender,click_receiver)=std::sync::mpsc::channel();let click_worker=std::thread::spawn(move || {while let Ok(task)=click_receiver.recv(){match task{WorkerTask::Click(gun)=>selector_click(h,gun),WorkerTask::Save(path,modes)=>if let Err(e)=save(&path,&modes){h.log(LogLevel::Warn,&format!("Could not save fire mode: {e}"));}}}});h.log(LogLevel::Info,"Select Fire loaded.");Ok(Self{host:h,overlay_cache:Mutex::new(None),player_ready:AtomicBool::new(false),pad_block:AtomicU64::new(0),active_pad:AtomicU64::new(4),pad_reset:AtomicBool::new(false),state:Mutex::new(State{click_sender:Some(click_sender),wheel:None,previous_wheel:false,weapon:0,in_vehicle:true,driver:None,character:None,held_instance:None,badge_instance:None,slot_instances:[None;8],instances_at:Instant::now()-Duration::from_secs(1),trunk_context:false,tree_probe_done:false,label_last:None,counter_last:None,guid_at:Instant::now(),guid_last:String::new(),modes,path,previous_buttons:0,direct_down:None,direct_passthrough:false,bomb_possible:false,bomb_seen:false,a_down:None,pending_tap:None,hover:0,hover_instance:None,hover_slot:0,slot_since:Instant::now(),last_candidate:0,carried_check_at:Instant::now(),carried_for:0,badge_weapon:0,badge_clip:0,badge_reserve:0,badge_show_at:Instant::now(),badge_hide_at:None,badge_hide_delay:0.15,badge_target:false,hud_allowed:false,scene_blocked:false,law_at:Instant::now(),law_values:None,law_baseline:HashMap::new(),law_diff:None,law_heartbeat:Instant::now(),heat_debug_last:None,heat_debug_snapshot:HashMap::new(),incident_debug_last:None,projectile_at:Instant::now(),projectile_value:None,near_value:None,prompt_probe:None,prompt_controls_value:None,prompt_baseline:Vec::new(),prompt_diff:None,icons_at:Instant::now(),known_slots:[0;8],observed_slots:[false;8],preview_slot:0,preview_id:0,hud_at:Instant::now(),hud_seen:HashMap::new(),hud_roots_at:Instant::now(),hud_trace_start:None,hud_bytes_at:Instant::now(),hud_watch_at:Instant::now(),hud_watch_changes:0,hud_baseline:HashMap::new(),hud_diff:None,wheel_opened_at:Instant::now(),wheel_closed_at:None,bumper_released_at:None,wheel_weapons:false,keyboard_wheel_held:false,icon_slots:[0;8],vehicle_diag:None,vehicle_fire_held:false,vehicle_start_clip:None,vehicle_shots:0,vehicle_pad:None,rt_held:false,shots:0,shot_events:0,previous_shot:false,last_trigger_weapon:0,hand_probe_at:Instant::now()-Duration::from_secs(1),hand_probe_last:None,mouse_held:false,mouse_start_clip:None,mouse_shots:0,start:Instant::now(),clip:None,start_clip:None,blocked_logged:false}),click_worker:Mutex::new(Some(click_worker))})}
- fn shutdown(&self){UI_WANTED.store(0,Ordering::Release);self.pad_block.store(0,Ordering::Release);MOUSE_KEY_BLOCK.store(0,Ordering::Release);self.state.lock().unwrap_or_else(|e|e.into_inner()).click_sender.take();if let Some(worker)=self.click_worker.lock().unwrap_or_else(|e|e.into_inner()).take(){let _=worker.join();}}
+ fn init(h:Host)->Result<Self,String>{if !supported_title(h.title_timestamp(),h.title_image_size()){return Err("Select Fire: unsupported title build; no hooks installed".into())}let config=settings_text(Path::new(h.data_dir()),Path::new(h.mod_dir()));let _=SETTINGS.set(parse_settings(&config));for id in [PED,SELECTED,SHOOTING,IN_VEHICLE,CURRENT_GUID,CLIP_AMMO,GUID_AT_ATTACH,INV_OF_PED,INV_ITEM]{if !h.natives().exists(id){return Err(format!("native {id:x} unavailable"))}}if !setup_ui(h){return Err("weapon wheel hooks unavailable".to_string())}let path=Path::new(h.data_dir()).join("fire-modes-by-instance.txt");let modes=load(&path);let (click_sender,click_receiver)=std::sync::mpsc::channel();let click_worker=std::thread::spawn(move || {while let Ok(task)=click_receiver.recv(){match task{WorkerTask::Click(gun)=>selector_click(h,gun),WorkerTask::Save(path,modes)=>if let Err(e)=save(&path,&modes){h.log(LogLevel::Warn,&format!("Could not save fire mode: {e}"));}}}});h.log(LogLevel::Info,"Select Fire loaded.");Ok(Self{host:h,overlay_cache:Mutex::new(None),player_ready:AtomicBool::new(false),wheel_pad_held:AtomicBool::new(false),pad_block:AtomicU64::new(0),active_pad:AtomicU64::new(4),pad_reset:AtomicBool::new(false),state:Mutex::new(State{click_sender:Some(click_sender),wheel:None,previous_wheel:false,weapon:0,in_vehicle:true,driver:None,character:None,held_instance:None,badge_instance:None,slot_instances:[None;8],instances_at:Instant::now()-Duration::from_secs(1),trunk_context:false,tree_probe_done:false,label_last:None,counter_last:None,guid_at:Instant::now(),guid_last:String::new(),modes,path,previous_buttons:0,direct_down:None,direct_passthrough:false,bomb_possible:false,bomb_seen:false,a_down:None,pending_tap:None,hover:0,hover_instance:None,hover_slot:0,slot_since:Instant::now(),last_candidate:0,carried_check_at:Instant::now(),carried_for:0,badge_weapon:0,badge_clip:0,badge_reserve:0,badge_show_at:Instant::now(),badge_hide_at:None,badge_hide_delay:0.15,badge_target:false,hud_allowed:false,scene_blocked:false,law_at:Instant::now(),law_values:None,law_baseline:HashMap::new(),law_diff:None,law_heartbeat:Instant::now(),heat_debug_last:None,heat_debug_snapshot:HashMap::new(),incident_debug_last:None,projectile_at:Instant::now(),projectile_value:None,near_value:None,prompt_probe:None,prompt_controls_value:None,prompt_baseline:Vec::new(),prompt_diff:None,icons_at:Instant::now(),known_slots:[0;8],observed_slots:[false;8],preview_slot:0,preview_id:0,hud_at:Instant::now(),hud_seen:HashMap::new(),hud_roots_at:Instant::now(),hud_trace_start:None,hud_bytes_at:Instant::now(),hud_watch_at:Instant::now(),hud_watch_changes:0,hud_baseline:HashMap::new(),hud_diff:None,wheel_opened_at:Instant::now(),wheel_closed_at:None,bumper_released_at:None,wheel_weapons:false,keyboard_wheel_held:false,icon_slots:[0;8],vehicle_diag:None,vehicle_fire_held:false,vehicle_start_clip:None,vehicle_shots:0,vehicle_pad:None,rt_held:false,shots:0,shot_events:0,previous_shot:false,last_trigger_weapon:0,hand_probe_at:Instant::now()-Duration::from_secs(1),hand_probe_last:None,mouse_held:false,mouse_start_clip:None,mouse_shots:0,start:Instant::now(),clip:None,start_clip:None,blocked_logged:false}),click_worker:Mutex::new(Some(click_worker))})}
+ fn shutdown(&self){self.player_ready.store(false,Ordering::Release);UI_WANTED.store(0,Ordering::Release);self.pad_block.store(0,Ordering::Release);MOUSE_KEY_BLOCK.store(0,Ordering::Release);self.state.lock().unwrap_or_else(|e|e.into_inner()).click_sender.take();if let Some(worker)=self.click_worker.lock().unwrap_or_else(|e|e.into_inner()).take(){let _=worker.join();}}
  fn tick(&self,_:u32,_:f64,ready:bool){
   self.player_ready.store(ready,Ordering::Release);
-  if !ready||!self.host.natives().on_script_thread(){return}
+  if !ready{UI_WANTED.store(0,Ordering::Release);return}
+  if !self.host.natives().on_script_thread(){return}
   let w=wheel(self.host);let p=unsafe{self.host.natives().call(PED,&[])}.unwrap_or([0,0]);if p==[0,0]{return}
   let weap=unsafe{self.host.natives().call(SELECTED,&[p[0],p[1]])}.unwrap_or([0,0])[0] as u32;
   let character=unsafe{self.host.natives().call::<2>(INV_OF_PED,&[p[0],p[1]])}.map(|v|v[0] as u32).filter(|v|matches!(v,0xc0000002|0xc0000003));
@@ -476,7 +479,7 @@ impl NativeMod for SelectFire{
   let driver=if vehicle==Some(true){let veh=unsafe{self.host.natives().call::<2>(PED_VEHICLE,&[p[0],p[1],0])};veh.filter(|v|*v!=[0,0]).and_then(|v|unsafe{self.host.natives().call::<2>(PED_IN_SEAT,&[v[0],v[1],u64::MAX])}).filter(|v|*v!=[0,0]).map(|seat|seat==p)}else{None};
   let clip=clip_count(self.host,p);let reserve=if weap!=0&&weapon(weap).is_some(){reserve_count(self.host,p)}else{None};let hud_allowed=gameplay_hud_allowed(self.host);let scene_blocked=native_flag(self.host,CINEMATIC_CAM)||native_flag(self.host,CINEMATIC_IDLE)||native_flag(self.host,CUTSCENE_ACTIVE);
   let Ok(mut s)=self.state.try_lock() else{return};let previous_slots=s.slot_instances;let previous_hud_weapon=s.weapon;
-  let tab_held=self.host.input().is_key_down(0x09);if tab_held!=s.keyboard_wheel_held{if tab_held{s.bumper_released_at=None;s.wheel_closed_at=None;}else if s.wheel==Some(true)&&s.wheel_weapons{s.bumper_released_at=Some(Instant::now());}s.keyboard_wheel_held=tab_held;}
+  let tab_held=self.host.input().is_key_down(0x09);let lb_held=self.wheel_pad_held.load(Ordering::Acquire);let gate=wheel_capture_needed(w,lb_held,tab_held,UI_WANTED.load(Ordering::Acquire)!=0)&&!UI_HOOK_FAILED.load(Ordering::Acquire);UI_WANTED.store(u64::from(gate),Ordering::Release);if tab_held!=s.keyboard_wheel_held{if tab_held{s.bumper_released_at=None;s.wheel_closed_at=None;}else if s.wheel==Some(true)&&s.wheel_weapons{s.bumper_released_at=Some(Instant::now());}s.keyboard_wheel_held=tab_held;}
   if character!=s.character{();s.character=character;s.held_instance=None;s.badge_instance=None;s.slot_instances=[None;8];s.tree_probe_done=false;s.known_slots=[0;8];s.icon_slots=[0;8];s.hover=0;s.carried_for=0;s.pending_tap=None;s.direct_down=None;}if s.instances_at.elapsed()>=Duration::from_millis(250)||weap!=s.weapon||current_guid(self.host,p,weap)!=s.held_instance.map(|item|item.guid){let (held,slots)=gun_snapshot(self.host,p,weap,&s.slot_instances);if held!=s.held_instance{s.shots=0;s.shot_events=0;s.start_clip=clip;s.vehicle_shots=0;s.vehicle_start_clip=clip;}s.held_instance=held;s.slot_instances=slots;s.instances_at=Instant::now();}let vd=(vehicle==Some(true),weap,shot,clip);if vd.0&&s.vehicle_diag!=Some(vd){();}s.vehicle_diag=Some(vd);if s.projectile_at.elapsed()>=Duration::from_secs(1){
    s.projectile_at=Instant::now();
    if let Some(v)=unsafe{self.host.natives().call::<2>(ENTITY_COORDS,&[p[0],p[1],1])}{
@@ -570,6 +573,7 @@ impl NativeMod for SelectFire{
  }
  fn on_mouse(&self,buttons:u8,_dx:i32,_dy:i32,_wheel:i32)->bool {let down=buttons&1!=0;MOUSE_FIRE_DOWN.store(down,Ordering::Release);if !down{MOUSE_KEY_BLOCK.store(0,Ordering::Release);}false}
  fn on_key(&self,vk:u8,down:bool,repeats:u16,modifiers:u8)->bool {
+  if vk==0x09&&down&&self.player_ready.load(Ordering::Acquire)&&!UI_HOOK_FAILED.load(Ordering::Acquire){UI_WANTED.store(1,Ordering::Release);}
   if vk!=SETTINGS.get().map_or(b'T',|s|s.keyboard_key)||!down||modifiers!=0{return false}
   let Ok(mut s)=self.state.try_lock()else{return false};
   if !s.hud_allowed||s.scene_blocked{return false}
@@ -594,6 +598,8 @@ impl NativeMod for SelectFire{
    let _=self.active_pad.compare_exchange(4,slot,Ordering::AcqRel,Ordering::Acquire);
   }
   if self.active_pad.load(Ordering::Acquire)!=slot{return 0}
+  self.wheel_pad_held.store(connected&&p.buttons&PAD_LEFT_SHOULDER!=0,Ordering::Release);
+  if connected&&p.buttons&PAD_LEFT_SHOULDER!=0&&self.player_ready.load(Ordering::Acquire)&&!UI_HOOK_FAILED.load(Ordering::Acquire){UI_WANTED.store(1,Ordering::Release);}
   if !connected{self.pad_block.store(0,Ordering::Release);self.pad_reset.store(true,Ordering::Release);self.active_pad.store(4,Ordering::Release);}
   let Ok(mut s)=self.state.try_lock()else{if connected{apply_cached_pad_filter(p,self.pad_block.load(Ordering::Acquire));}return 0};
   if self.pad_reset.swap(false,Ordering::AcqRel){s.previous_buttons=0;s.direct_down=None;s.direct_passthrough=false;s.vehicle_fire_held=false;s.vehicle_start_clip=None;s.vehicle_shots=0;s.a_down=None;s.pending_tap=None;s.rt_held=false;s.shots=0;s.shot_events=0;}
@@ -637,6 +643,7 @@ impl NativeMod for SelectFire{
 }
 declare_mod!(SelectFire);
 #[cfg(test)]mod tests{use super::*;
+ #[test]fn wheel_capture_gate_tracks_open_and_input(){assert!(!wheel_capture_needed(Some(false),false,false,true));assert!(wheel_capture_needed(Some(false),true,false,false));assert!(wheel_capture_needed(Some(false),false,true,false));assert!(wheel_capture_needed(Some(true),false,false,false));assert!(wheel_capture_needed(None,false,false,true));assert!(!wheel_capture_needed(None,false,false,false));}
  #[test]fn chooses_first_connected_controller_in_any_supported_slot(){assert!(is_first_connected_pad(0,|_|false));assert!(is_first_connected_pad(2,|_|false));assert!(!is_first_connected_pad(2,|i|i==1));assert!(!is_first_connected_pad(4,|_|false));}
  #[test]fn cached_pad_filter_keeps_trigger_and_vehicle_shoulder_blocked_during_contention(){let mut pad=Pad{buttons:PAD_RIGHT_SHOULDER,right_trigger:1.0,..Default::default()};apply_cached_pad_filter(&mut pad,PAD_BLOCK_RT|PAD_BLOCK_RB);assert_eq!(pad.right_trigger,0.0);assert_eq!(pad.buttons&PAD_RIGHT_SHOULDER,0);}
  #[test]fn selector_chords_do_not_consume_other_shortcuts(){use pengvin_mod::input::PAD_RIGHT_THUMB;assert!(plain_selector_chord(PAD_DPAD_RIGHT,false));assert!(plain_selector_chord(PAD_LEFT_SHOULDER|PAD_DPAD_RIGHT,true));assert!(!plain_selector_chord(PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,false));assert!(!plain_selector_chord(PAD_RIGHT_THUMB|PAD_DPAD_RIGHT,false));assert!(!plain_selector_chord(PAD_LEFT_SHOULDER|PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,true));let mut pad=Pad{buttons:PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,..Default::default()};apply_cached_pad_filter(&mut pad,PAD_BLOCK_RIGHT);assert_ne!(pad.buttons&PAD_DPAD_RIGHT,0);}
