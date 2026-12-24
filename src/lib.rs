@@ -20,17 +20,17 @@ const CINEMATIC_CAM:u64=0xce552407408387f8;
 const CINEMATIC_IDLE:u64=0x7a1b32df74b52d9a;
 const CUTSCENE_ACTIVE:u64=0x5729033625eda6f2;
 const WANTED:u64=0xf6740262543acd06;
-const RECOG_APPEARANCE:u64=0x13862361f7fda81f;
-const RECOG_IDENTITY:u64=0xb436a07f7a99227e;
-const RECOG_VEHICLE:u64=0x030e16e5ab6d70f9;
-const IS_LONGARM:u64=0xdca728e5a6798c28;
-const ACTIVE_PROMPT_TEXT:u64=0x3f87dcbc45a6bb22;
+#[allow(dead_code)] const RECOG_APPEARANCE:u64=0x13862361f7fda81f;
+#[allow(dead_code)] const RECOG_IDENTITY:u64=0xb436a07f7a99227e;
+#[allow(dead_code)] const RECOG_VEHICLE:u64=0x030e16e5ab6d70f9;
+#[allow(dead_code)] const IS_LONGARM:u64=0xdca728e5a6798c28;
+#[allow(dead_code)] const ACTIVE_PROMPT_TEXT:u64=0x3f87dcbc45a6bb22;
 const ENTITY_COORDS:u64=0x6c660bb25792a0f9;
 const PROJECTILE_NEAR:u64=0x26129b3b0ae36455;
-const LAUNCHED_PROJECTILE:u64=0x45c31b9f8782a497;
-const LAST_PED_VEHICLE:u64=0x1baf6545a8d34cfd;
-const VEHICLE_INVENTORY:u64=0xe4281958371dfeec;
-const INV_ROOT_GUID:u64=0x1cbf7518d855d957;
+#[allow(dead_code)] const LAUNCHED_PROJECTILE:u64=0x45c31b9f8782a497;
+#[allow(dead_code)] const LAST_PED_VEHICLE:u64=0x1baf6545a8d34cfd;
+#[allow(dead_code)] const VEHICLE_INVENTORY:u64=0xe4281958371dfeec;
+#[allow(dead_code)] const INV_ROOT_GUID:u64=0x1cbf7518d855d957;
 const PED_VEHICLE:u64=0xe5d157829f6b52fe;
 const PED_IN_SEAT:u64=0x8f49ac9944bf22dd;
 const IN_VEHICLE:u64=0xe2da35f466854298;
@@ -58,18 +58,23 @@ fn label_text(m:Memory,root:usize)->Option<String>{let label=mr::<u64>(m,root+0x
 fn label_weapon(m:Memory,root:usize)->Option<u32>{name_weapon(&label_text(m,root)?)}
 static UI_MEMORY:OnceLock<Memory>=OnceLock::new();
 thread_local!{static COLLECTION_CALL:std::cell::RefCell<Option<(usize,u64,u32,u32,u64)>>=const{std::cell::RefCell::new(None)};}
-static COLLECTION_IDS:LazyLock<Mutex<Vec<u32>>>=LazyLock::new(||Mutex::new(Vec::new()));
-static COLLECTION_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)] static COLLECTION_IDS:LazyLock<Mutex<Vec<u32>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)] static COLLECTION_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)]
 unsafe extern "C" fn collection_before(tag:usize,raw:*mut Regs){if raw.is_null(){return}let Some(&m)=UI_MEMORY.get()else{return};let ctx=unsafe{&*raw}.rcx as usize;let Some(args)=mr::<u64>(m,ctx).filter(|&v|ptr(v))else{return};let Some(ret)=mr::<u64>(m,ctx+8).filter(|&v|ptr(v))else{return};let a=args as usize;let x=mr::<u32>(m,a).unwrap_or(u32::MAX);let y=mr::<u32>(m,a+8).unwrap_or(u32::MAX);let z=mr::<u64>(m,a+0x10).unwrap_or(0);if tag<=2&&!matches!(x,0xc0000002|0xc0000003){return}if tag==3&&!COLLECTION_IDS.try_lock().is_ok_and(|ids|ids.contains(&x)){return}COLLECTION_CALL.with(|v|*v.borrow_mut()=Some((tag,ret,x,y,z)));}
+#[allow(dead_code)]
 unsafe extern "C" fn collection_after(_:usize,_:*mut Regs){let Some(&m)=UI_MEMORY.get()else{return};COLLECTION_CALL.with(|v|{let Some((tag,ret,x,y,z))=v.borrow_mut().take()else{return};let result=mr::<u64>(m,ret as usize).unwrap_or(u64::MAX);if tag<=2&&result as u32!=u32::MAX{if let Ok(mut ids)=COLLECTION_IDS.try_lock(){if ids.len()<32&&!ids.contains(&(result as u32)){ids.push(result as u32);}}}let mut detail=String::new();if tag==3&&ptr(z){let guid0=mr::<u64>(m,z as usize).unwrap_or(0);let guid1=mr::<u64>(m,z as usize+8).unwrap_or(0);let item=mr::<u32>(m,z as usize+0x10).unwrap_or(0);detail=format!(" item={item:08x} guid={guid0:016x}{guid1:016x}");}if let Ok(mut q)=COLLECTION_ROWS.try_lock(){if q.len()<128{q.push(format!("inventory-collection kind={tag} a={x:08x} b={y:08x} result={result:016x}{detail}"));}}});}
 
 thread_local!{static TRUNK_CHILD_CALL:std::cell::RefCell<Option<(u32,u32,u32,u64)>>=const{std::cell::RefCell::new(None)};}
-static TRUNK_CHILD_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)] static TRUNK_CHILD_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)]
 unsafe extern "C" fn trunk_child_before(_:usize,raw:*mut Regs){if raw.is_null(){return}let Some(&m)=UI_MEMORY.get()else{return};let r=unsafe{&*raw};let Some(args)=mr::<u64>(m,r.rcx as usize).filter(|&v|ptr(v))else{return};let a=args as usize;let Some(inv)=mr::<u32>(m,a)else{return};if inv&0xff000000!=0xa2000000{return}let slot=mr::<u32>(m,a+0x10).unwrap_or(0);let index=mr::<u32>(m,a+0x18).unwrap_or(u32::MAX);let out=mr::<u64>(m,a+0x20).unwrap_or(0);TRUNK_CHILD_CALL.with(|v|*v.borrow_mut()=Some((inv,slot,index,out)));}
+#[allow(dead_code)]
 unsafe extern "C" fn trunk_child_after(_:usize,_:*mut Regs){let Some(&m)=UI_MEMORY.get()else{return};TRUNK_CHILD_CALL.with(|v|{let Some((inv,slot,index,out))=v.borrow_mut().take()else{return};let mut data=[0u8;40];let good=ptr(out)&&m.read(out as usize,&mut data);let id=if good{u32::from_le_bytes(data[16..20].try_into().unwrap())}else{0};let a=if good{u64::from_le_bytes(data[0..8].try_into().unwrap())}else{0};let b=if good{u64::from_le_bytes(data[8..16].try_into().unwrap())}else{0};if let Ok(mut q)=TRUNK_CHILD_ROWS.try_lock(){if q.len()<64{q.push(format!("trunk-child inv={inv:08x} slot={slot:08x} index={index} item={id:08x} guid={a:016x}{b:016x}"));}}});}
 
-static DUP_GUID_A0:AtomicU64=AtomicU64::new(0);static DUP_GUID_A1:AtomicU64=AtomicU64::new(0);static DUP_GUID_B0:AtomicU64=AtomicU64::new(0);static DUP_GUID_B1:AtomicU64=AtomicU64::new(0);
-static DUP_PROBE_AT:AtomicU64=AtomicU64::new(0);static DUP_PROBE_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)] static DUP_GUID_A0:AtomicU64=AtomicU64::new(0);#[allow(dead_code)] static DUP_GUID_A1:AtomicU64=AtomicU64::new(0);#[allow(dead_code)] static DUP_GUID_B0:AtomicU64=AtomicU64::new(0);#[allow(dead_code)] static DUP_GUID_B1:AtomicU64=AtomicU64::new(0);
+#[allow(dead_code)] static DUP_PROBE_AT:AtomicU64=AtomicU64::new(0);#[allow(dead_code)] static DUP_PROBE_ROWS:LazyLock<Mutex<Vec<String>>>=LazyLock::new(||Mutex::new(Vec::new()));
+#[allow(dead_code)]
 fn inspect_ui_guids(m:Memory,root:usize,tile:usize,focus:u32){let now=UI_CLOCK.get_or_init(Instant::now).elapsed().as_millis() as u64+1;let prev=DUP_PROBE_AT.load(Ordering::Relaxed);if now.saturating_sub(prev)<500{return}DUP_PROBE_AT.store(now,Ordering::Relaxed);let ids=[[DUP_GUID_A0.load(Ordering::Acquire),DUP_GUID_A1.load(Ordering::Acquire)],[DUP_GUID_B0.load(Ordering::Acquire),DUP_GUID_B1.load(Ordering::Acquire)]];if ids.iter().any(|v|v[0]==0&&v[1]==0){return}let mut matches=Vec::new();for (name,base) in [("root",root),("tile",tile)]{let mut block=[0u8;512];if !m.read(base,&mut block){continue}for off in (0..=496).step_by(4){for(i,id)in ids.iter().enumerate(){if block[off..off+8]==id[0].to_le_bytes()&&block[off+8..off+16]==id[1].to_le_bytes(){matches.push(format!("{name}+{off:x}:{}",i+1));}}}for off in (0..512).step_by(8){let v=u64::from_le_bytes(block[off..off+8].try_into().unwrap());if !ptr(v){continue}let mut child=[0u8;256];if !m.read(v as usize,&mut child){continue}for k in (0..=240).step_by(4){for(i,id)in ids.iter().enumerate(){if child[k..k+8]==id[0].to_le_bytes()&&child[k+8..k+16]==id[1].to_le_bytes(){matches.push(format!("{name}+{off:x}->{k:x}:{}",i+1));}}}}}if let Ok(mut q)=DUP_PROBE_ROWS.try_lock(){if q.len()<32{q.push(format!("wheel-instance focus={focus} matches={}",if matches.is_empty(){"none".to_string()}else{matches.join(",")}));}}}
 
 // Test-only: count sampled UI root hashes; no text, pointers or game data saved.
@@ -88,7 +93,7 @@ unsafe fn filter_mouse_fire_inner(){
 
 static HUD_TRACE_SAMPLE:AtomicU64=AtomicU64::new(0);
 static HUD_TRACE_COUNTS:LazyLock<Mutex<HashMap<u32,u32>>>=LazyLock::new(||Mutex::new(HashMap::new()));
-static UI_WANTED:AtomicBool=AtomicBool::new(true);
+static UI_WANTED:AtomicU64=AtomicU64::new(1);
 // Sample the player's law component only during our own wanted native call.
 static LAW_CAPTURE_ACTIVE:AtomicBool=AtomicBool::new(false);
 static LAW_HEAT_BYTE:AtomicU64=AtomicU64::new(u64::MAX);
@@ -119,7 +124,7 @@ fn read_hook_register(m:Memory,raw:*const Regs,offset:usize)->Option<u64>{
 }
 fn root_valid(m:Memory,r:usize)->bool{let Some(l)=mr::<u64>(m,r+0x190).filter(|&v|ptr(v))else{return false};let Some(q)=mr::<u64>(m,r+0x1a0).filter(|&v|ptr(v))else{return false};let(Some(a),Some(b))=(mr::<u64>(m,l as usize),mr::<u64>(m,q as usize))else{return false};a!=0&&a==b&&mr::<u64>(m,r+0x18).is_some_and(ptr)&&mr::<u64>(m,r+0x20).is_some_and(ptr)}
 unsafe fn capture_wheel_inner(raw:*mut Regs){
- if !UI_WANTED.load(Ordering::Relaxed){return}let Some(&m)=UI_MEMORY.get()else{return};
+ if UI_WANTED.load(Ordering::Relaxed)==0{return}let Some(&m)=UI_MEMORY.get()else{return};
  let Some(rdx)=read_hook_register(m,raw,std::mem::offset_of!(Regs,rdx))else{return};
  let hash=mr::<u32>(m,rdx as usize).unwrap_or(0);
  if hash!=0&&HUD_TRACE_ACTIVE.load(Ordering::Relaxed)&&HUD_TRACE_SAMPLE.fetch_add(1,Ordering::Relaxed)%8==0 {if let Ok(mut counts)=HUD_TRACE_COUNTS.try_lock(){if counts.len()<128||counts.contains_key(&hash){*counts.entry(hash).or_insert(0)+=1;}}}
@@ -158,18 +163,18 @@ unsafe extern "C" fn capture_law_component(_:usize,raw:*mut Regs){
  if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_law_component_inner(raw)})).is_err(){LAW_CAPTURE_ACTIVE.store(false,Ordering::Release);LAW_HEAT_BYTE.store(u64::MAX,Ordering::Release);}
 }
 unsafe extern "C" fn capture_wheel(_:usize,raw:*mut Regs){
- if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_wheel_inner(raw)})).is_err(){UI_RESULT.store(0,Ordering::Release);UI_WANTED.store(false,Ordering::Release);}
+ if std::panic::catch_unwind(std::panic::AssertUnwindSafe(||unsafe{capture_wheel_inner(raw)})).is_err(){UI_RESULT.store(0,Ordering::Release);UI_WANTED.store(0,Ordering::Release);}
 }
 // The timestamp matches PengVIn's own 1.0.2.1 script hook; the image size
 // was independently verified from the supported executable's PE header.
 const SUPPORTED_TITLE_TIMESTAMP:u32=1_794_606_036;
 const SUPPORTED_TITLE_IMAGE_SIZE:u32=0x0b06_d000;
 fn supported_title(timestamp:u32,size:u32)->bool{timestamp==SUPPORTED_TITLE_TIMESTAMP&&size==SUPPORTED_TITLE_IMAGE_SIZE}
-fn setup_ui(h:Host)->bool{let base=h.title_base();let _=UI_MEMORY.set(h.memory());MOUSE_KEY_BASE.store(base as u64,Ordering::Release);
+fn setup_ui(h:Host)->bool{UI_WANTED.store(1,Ordering::Release);let base=h.title_base();let _=UI_MEMORY.set(h.memory());MOUSE_KEY_BASE.store(base as u64,Ordering::Release);
  let sig=[0x56,0x57,0x53,0x48,0x83,0xec,0x40];let mut got=[0u8;7];
  let key_ok=h.memory().read(base+0x05457890,&mut got)&&got==sig&&unsafe{h.hooks().stage_entry(base+0x05457890,&sig,Some(filter_mouse_fire),None,0,Some(&MOUSE_KEY_BLOCK))};
  if !key_ok{h.log(LogLevel::Warn,"Select Fire: mouse input hook unavailable; refusing to enable the mod for safety");return false}
- ();let mut call=[0u8;5];if h.memory().read(base+0x53c106,&mut call)&&call==[0xe8,0x45,0,0,0]{let ok=unsafe{h.hooks().stage_call(base+0x53c106,base+0x53c150,None,Some(capture_law_component),0,None,false)};();}let mut any=false;for &(off,sig) in &[(0x056b6b10usize,&[0x41,0x56,0x56,0x57,0x53][..]),(0x0230c540usize,&[0x56,0x57,0x53,0x48,0x83,0xec,0x40][..])]{let mut b=vec![0u8;sig.len()];if h.memory().read(base+off,&mut b)&&b==sig{any|=unsafe{h.hooks().stage_entry(base+off,sig,Some(capture_wheel),None,0,None)};}}any}
+ ();let mut call=[0u8;5];if h.memory().read(base+0x53c106,&mut call)&&call==[0xe8,0x45,0,0,0]{let _ok=unsafe{h.hooks().stage_call(base+0x53c106,base+0x53c150,None,Some(capture_law_component),0,None,false)};();}let mut any=false;for &(off,sig) in &[(0x056b6b10usize,&[0x41,0x56,0x56,0x57,0x53][..]),(0x0230c540usize,&[0x56,0x57,0x53,0x48,0x83,0xec,0x40][..])]{let mut b=vec![0u8;sig.len()];if h.memory().read(base+off,&mut b)&&b==sig{any|=unsafe{h.hooks().stage_entry(base+off,sig,Some(capture_wheel),None,0,Some(&UI_WANTED))};}}any}
 const GUID_AT_ATTACH:u64=0xa71add9a96d61dde;const INV_OF_PED:u64=0x5c09919cec2dcb5d;const INV_ITEM:u64=0x3b546f7668ff1710;
 fn is_carried(h:Host,p:[u64;2],want:u32)->bool{
  #[repr(align(16))]struct Aligned([u64;24]);let Some(inv)= (unsafe{h.natives().call::<2>(INV_OF_PED,&[p[0],p[1]])}) else{return false};
@@ -186,22 +191,29 @@ fn carried_wheel_slots(h:Host,p:[u64;2])->[u32;8]{
 }
 // Isolated diagnostic: inspect the equipped and attachment-point inventory
 // identifiers. Read only; the diagnostic does not alter weapon state.
+#[allow(dead_code)]
 fn guid_probe(h:Host,p:[u64;2])->String{
  #[repr(align(16))]struct A([u64;24]);let mut rows=Vec::new();let mut held=A([0;24]);let ok=unsafe{h.natives().call::<2>(CURRENT_GUID,&[p[0],p[1],held.0.as_mut_ptr() as u64])}.unwrap_or([0,0]);if ok[0]&0xff!=0&&held.0[0..2]!=[0,0]{rows.push(format!("held={:016x}{:016x}",held.0[0],held.0[1]));}
  let mut dukes=Vec::<[u64;2]>::new();let Some(inv)= (unsafe{h.natives().call::<2>(INV_OF_PED,&[p[0],p[1]])}) else{return rows.join(" ")};for attach in [0u64,2,3,9,10]{let mut guid=A([0;24]);let got=unsafe{h.natives().call::<2>(GUID_AT_ATTACH,&[p[0],p[1],guid.0.as_mut_ptr() as u64,attach,0])}.unwrap_or([0,0]);if got[0]&0xff==0||guid.0[0..2]==[0,0]{continue}let mut rec=A([0;24]);let found=unsafe{h.natives().call::<2>(INV_ITEM,&[inv[0],guid.0.as_mut_ptr() as u64,rec.0.as_mut_ptr() as u64,0])}.unwrap_or([0,0]);if found[0]&0xff!=0{rows.push(format!("a{attach}={:08x}:{:016x}{:016x}",rec.0[2] as u32,guid.0[0],guid.0[1]));if rec.0[2] as u32==0x298d4e30&&!dukes.contains(&[guid.0[0],guid.0[1]]){dukes.push([guid.0[0],guid.0[1]]);}}}if dukes.len()>=2{DUP_GUID_A0.store(dukes[0][0],Ordering::Release);DUP_GUID_A1.store(dukes[0][1],Ordering::Release);DUP_GUID_B0.store(dukes[1][0],Ordering::Release);DUP_GUID_B1.store(dukes[1][1],Ordering::Release);}else{DUP_GUID_A0.store(0,Ordering::Release);DUP_GUID_A1.store(0,Ordering::Release);DUP_GUID_B0.store(0,Ordering::Release);DUP_GUID_B1.store(0,Ordering::Release);}rows.join(" ")}
+#[allow(dead_code)]
 fn weapon_carry_class(h:Host,hash:u32)->Option<u32>{let base=h.title_base();let sig=[0x41,0x57,0x41,0x56,0x41,0x54];let mut got=[0u8;6];if hash==0||!h.memory().read(base+0x00081790,&mut got)||got!=sig{return None}let lookup:unsafe extern "win64" fn(u32)->usize=unsafe{std::mem::transmute(base+0x00081790)};let def=unsafe{lookup(hash)};if !ptr(def as u64){return None}let a=rd::<u64>(h,def+0x28).filter(|&v|ptr(v))?;let b=rd::<u64>(h,a as usize+0x10).filter(|&v|ptr(v))?;rd::<u32>(h,b as usize+0x30).filter(|v|*v<=16)}
 // Inspect the inventory tree's child pointers and item IDs, bounded and read-only.
+#[allow(dead_code)]
 fn inventory_tree(h:Host,inv:u32)->String{let base=h.title_base();let sig=[0x56,0x57,0x53,0x48,0x83,0xec,0x20];let mut got=[0u8;7];if !h.memory().read(base+0x00b44d50,&mut got)||got!=sig{return "lookup-signature-mismatch".into()}let Some(mgr)=rd::<u64>(h,base+0x0a922bd8).filter(|&v|ptr(v))else{return "manager-unavailable".into()};let lookup:unsafe extern "win64" fn(usize,u32)->usize=unsafe{std::mem::transmute(base+0x00b44d50)};let inventory=unsafe{lookup(mgr as usize,inv)};if !ptr(inventory as u64){return "inventory-unavailable".into()}let mut queue=Vec::new();for i in 0..13usize{if let Some(node)=rd::<u64>(h,inventory+0x70+i*8).filter(|&v|ptr(v)){queue.push((node as usize,format!("{i}"),0u8));}}let mut seen=std::collections::HashSet::new();let mut items=Vec::new();let mut cursor=0;while cursor<queue.len()&&cursor<2048{let(node,path,depth)=queue[cursor].clone();cursor+=1;if !seen.insert(node){continue}let item=rd::<u64>(h,node+0x38).filter(|&v|ptr(v)).and_then(|v|rd::<u32>(h,v as usize+8)).unwrap_or(0);let slot=rd::<u32>(h,node+0x40).unwrap_or(0);if (depth==1&&path.starts_with("1."))||weapon(item).is_some(){let a=rd::<u64>(h,node+0x20).unwrap_or(0);let b=rd::<u64>(h,node+0x28).unwrap_or(0);let flags=rd::<u8>(h,node+0x44).unwrap_or(0);let quantity=rd::<i64>(h,node+0x18).unwrap_or(-999);let class=weapon_carry_class(h,item).unwrap_or(u32::MAX);let longarm=unsafe{h.natives().call::<2>(IS_LONGARM,&[item as u64])}.map(|v|v[0]&0xff).unwrap_or(u64::MAX);items.push(format!("{path}:{item:08x}:{slot:08x}:{flags:02x}:q{quantity}:class{class}:long{longarm}:{a:016x}{b:016x}"));}if depth>=5{continue}let n=rd::<u16>(h,node+0x10).unwrap_or(0) as usize;let list=rd::<u64>(h,node+8).unwrap_or(0);if n>512||!ptr(list){continue}for i in 0..n{if queue.len()>=2048{break}if let Some(child)=rd::<u64>(h,list as usize+i*8).filter(|&v|ptr(v)){queue.push((child as usize,format!("{path}.{i}"),depth+1));}}}format!("nodes={} guns=[{}]",seen.len(),items.join(","))}
 // Isolated, read-only vehicle inventory root enumeration.
+#[allow(dead_code)]
 fn trunk_roots(h:Host,p:[u64;2])->Option<String>{#[repr(align(16))]struct A([u64;24]);let veh=unsafe{h.natives().call::<2>(LAST_PED_VEHICLE,&[p[0],p[1]])}?;if veh==[0,0]{return None}let inv=unsafe{h.natives().call::<2>(VEHICLE_INVENTORY,&[veh[0],veh[1]])}?[0] as u32;if inv==u32::MAX||inv==0{return None}let mut rows=Vec::new();for slot in 0..13u64{let mut g=A([0;24]);let ok=unsafe{h.natives().call::<2>(INV_ROOT_GUID,&[inv as u64,slot,g.0.as_mut_ptr() as u64])}.unwrap_or([0,0]);if ok[0]&0xff==0||g.0[0..2]==[0,0]{continue}let mut item=A([0;24]);let ok=unsafe{h.natives().call::<2>(INV_ITEM,&[inv as u64,g.0.as_mut_ptr() as u64,item.0.as_mut_ptr() as u64,0])}.unwrap_or([0,0]);if ok[0]&0xff!=0{let bytes=unsafe{std::slice::from_raw_parts(item.0.as_ptr().cast::<u8>(),192)};let slot_hash=u32::from_le_bytes(bytes[0x24..0x28].try_into().unwrap());rows.push(format!("{slot}:item={:08x},slot={slot_hash:08x}",item.0[2] as u32));}}let tree=inventory_tree(h,inv);let player=unsafe{h.natives().call::<2>(INV_OF_PED,&[p[0],p[1]])}.map(|v|v[0] as u32).unwrap_or(0);let player_tree=if matches!(player,0xc0000002|0xc0000003){inventory_tree(h,player)}else{String::from("unknown")};let persistent=[0xb0000001u32,0xb0000002,0xb0000003].iter().map(|&id|format!("{id:08x}:{}",inventory_tree(h,id))).collect::<Vec<_>>().join(" ");Some(format!("inv={inv:08x} roots={} inventory-tree={tree} player={player:08x}:{player_tree} persistent={persistent}",rows.join(" ")))}
 
 fn confirmed_icon_slots(known:&[u32;8],carried:&[u32;8],held:u32)->[u32;8]{let mut out=[0;8];for i in 0..8{let id=known[i];if id!=0&&(carried.contains(&id)||held==id){out[i]=id;}}out}
 // Test-only, read-only HUD visibility changes. These are component IDs and
 // flags, not rendered content; compare draw/holster with the weapon state.
+#[allow(dead_code)]
 fn hud_snapshot(h:Host)->Option<HashMap<u32,(u32,u32)>>{let base=h.title_base();let mgr=rd::<u64>(h,base+HUD).filter(|&v|ptr(v))? as usize;let data=rd::<u64>(h,mgr+0x20).filter(|&v|ptr(v))? as usize;let count=rd::<u16>(h,mgr+0x28)? as usize;if count==0||count>4096{return None}let mut out=HashMap::new();for i in 0..count{let e=data+i*16;let Some(key)=rd::<u32>(h,e)else{continue};let Some(c)=rd::<u64>(h,e+8).filter(|&v|ptr(v))else{continue};if let (Some(vis),Some(flags))=(rd::<u32>(h,c as usize+0x34),rd::<u32>(h,c as usize+0x38)){out.insert(key,(vis,flags));}}Some(out)}
 // Test-only: bounded snapshots of HUD-owned component headers. Log only
 // component IDs and changed offsets when the equipped weapon changes.
+#[allow(dead_code)]
 fn hud_header_snapshot(h:Host)->Option<HashMap<u32,[u8;256]>>{let mgr=rd::<u64>(h,h.title_base()+HUD).filter(|&v|ptr(v))? as usize;let data=rd::<u64>(h,mgr+0x20).filter(|&v|ptr(v))? as usize;let count=rd::<u16>(h,mgr+0x28)? as usize;if count==0||count>512{return None}let mut out=HashMap::new();for i in 0..count{let e=data+i*16;let Some(id)=rd::<u32>(h,e)else{continue};let Some(addr)=rd::<u64>(h,e+8).filter(|&v|ptr(v))else{continue};let mut bytes=[0u8;256];if h.memory().read(addr as usize,&mut bytes){out.insert(id,bytes);}}Some(out)}
+#[allow(dead_code)]
 fn hud_header_differences(before:&HashMap<u32,[u8;256]>,after:&HashMap<u32,[u8;256]>)->Vec<String>{let mut rows=Vec::new();for(id,b) in before{if let Some(a)=after.get(id){let changed=(0..64).filter(|&i|b[i*4..i*4+4]!=a[i*4..i*4+4]).map(|i|format!("{:02x}",i*4)).collect::<Vec<_>>();if !changed.is_empty()&&changed.len()<=16{rows.push(format!("{id:08x}:[{}]",changed.join(",")));}}}rows.sort();rows.truncate(40);rows}
 // Test-only: ask the game for the currently held weapon's inventory id and magazine count.
 fn clip_count(h:Host,p:[u64;2])->Option<u32>{
@@ -224,9 +236,12 @@ fn law_probe(h:Host,p:[u64;2])->Option<[u32;4]>{
 
 // Bounded read-only comparison of the game prompt manager. Only changed
 // offsets are logged; prompt contents and addresses are not recorded.
+#[allow(dead_code)]
 fn prompt_snapshot(h:Host)->Option<Vec<u8>>{let p=rd::<u64>(h,h.title_base()+0x09e25800).filter(|&v|ptr(v))? as usize;let mut b=vec![0u8;0x1100];h.memory().read(p,&mut b).then_some(b)}
+#[allow(dead_code)]
 fn prompt_changed(a:&[u8],b:&[u8])->String{(0..a.len().min(b.len())/4).filter(|&i|a[i*4..i*4+4]!=b[i*4..i*4+4]).take(96).map(|i|format!("{:04x}",i*4)).collect::<Vec<_>>().join(",")}
 // Inventory registered prompt controls, bounded and read-only. No prompt text is logged.
+#[allow(dead_code)]
 fn prompt_controls(h:Host)->Option<String>{let sys=rd::<u64>(h,h.title_base()+0x09e25800).filter(|&v|ptr(v))? as usize;let list=rd::<u64>(h,sys+0x128).filter(|&v|ptr(v))? as usize;let count=rd::<u16>(h,sys+0x130)? as usize;if count>512{return None}let mut controls=Vec::new();for i in 0..count{let Some(p)=rd::<u64>(h,list+i*8).filter(|&v|ptr(v))else{continue};let p=p as usize;let Some(n)=rd::<u32>(h,p+0x40)else{continue};if n>4{continue}for j in 0..n as usize{let Some(id)=rd::<u16>(h,p+0x30+j*4)else{continue};let flags=rd::<u32>(h,p+0xc0).unwrap_or(0);let runtime=rd::<u8>(h,p+0xc7c).unwrap_or(0);controls.push(format!("{id:04x}:{:02x}:{runtime:02x}",flags&0xff));}}controls.sort();Some(controls.join(","))}
 fn detonation_clear(scan:Option<[u64;3]>,possible:bool)->bool{scan.is_some_and(|v|v[2]==0)&&!possible}
 fn hud_should_shift(law:Option<[u32;4]>,heat:u64,dispatch_near:bool)->bool{law.is_some_and(|v|v[0]>0)||(heat!=u64::MAX&&heat&0x08!=0)||dispatch_near}
@@ -288,7 +303,7 @@ fn weapon(w:u32)->Option<(&'static str,bool)>{let (name,burst)=weapon_default(w)
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Default)] enum Mode{#[default] Auto,Semi,Burst}
 impl Mode{
  fn next(self,burst:bool)->Self{match(self,burst){(Self::Auto,_)=>Self::Semi,(Self::Semi,true)=>Self::Burst,_=>Self::Auto}}
- fn label(self)->&'static str{match self{Self::Auto=>"AUTO",Self::Semi=>"SEMI",Self::Burst=>"3-ROUND BURST"}}
+ #[allow(dead_code)] fn label(self)->&'static str{match self{Self::Auto=>"AUTO",Self::Semi=>"SEMI",Self::Burst=>"3-ROUND BURST"}}
  fn limit(self)->u8{match self{Self::Auto=>0,Self::Semi=>1,Self::Burst=>3}}
  fn from_str(s:&str)->Option<Self>{match s{"AUTO"=>Some(Self::Auto),"SEMI"=>Some(Self::Semi),"BURST"=>Some(Self::Burst),_=>None}}
  fn save(self)->&'static str{match self{Self::Auto=>"AUTO",Self::Semi=>"SEMI",Self::Burst=>"BURST"}}
@@ -329,6 +344,7 @@ fn gun_snapshot(h:Host,p:[u64;2],held_weapon:u32,previous:&[Option<GunInstance>;
  for(index,attach)in[(0usize,2u64),(1,3),(4,9),(6,10)]{let mut guid=A([0;24]);let ok=unsafe{h.natives().call::<2>(GUID_AT_ATTACH,&[p[0],p[1],guid.0.as_mut_ptr() as u64,attach,0])}.unwrap_or([0,0]);if ok[0]&0xff==0||guid.0[0..2]==[0,0]{continue}let mut rec=A([0;24]);let ok=unsafe{h.natives().call::<2>(INV_ITEM,&[inv[0],guid.0.as_mut_ptr() as u64,rec.0.as_mut_ptr() as u64,0])}.unwrap_or([0,0]);if ok[0]&0xff!=0{slots[index]=Some(GunInstance{gun:rec.0[2] as u32,guid:[guid.0[0],guid.0[1]]});}}
  if let Some(item)=held{for i in [0usize,1,4,6]{if slots[i].is_none()&&previous[i]==Some(item){slots[i]=Some(item);break}}}
  (held,slots)}
+#[allow(dead_code)]
 fn resolve_slot_instance(trunk:bool,found:Option<GunInstance>,gun:u32)->Option<GunInstance>{if trunk{return None}found.filter(|item|item.gun==gun)}
 // A seated vehicle wheel can expose multiple choices without the player
 // accessing a trunk. Unknown seat state stays conservative.
@@ -346,8 +362,9 @@ fn unique_instance(trunk:bool,gun:u32,slots:&[Option<GunInstance>;8],held:Option
 }
 fn wheel_instance(s:&State,_slot:usize,gun:u32)->Option<GunInstance>{unique_instance(s.trunk_context,gun,&s.slot_instances,s.held_instance)}
 
+#[allow(dead_code)]
 struct State{
- click_sender:Option<std::sync::mpsc::Sender<u32>>,
+ click_sender:Option<std::sync::mpsc::Sender<WorkerTask>>,
  wheel:Option<bool>,previous_wheel:bool,weapon:u32,in_vehicle:bool,driver:Option<bool>,character:Option<u32>,held_instance:Option<GunInstance>,badge_instance:Option<GunInstance>,slot_instances:[Option<GunInstance>;8],instances_at:Instant,trunk_context:bool,tree_probe_done:bool,label_last:Option<(u32,u32,u32,String)>,counter_last:Option<(u32,u32,u32,u32,u32)>,guid_at:Instant,guid_last:String,modes:HashMap<(u32,u32,u64,u64),Mode>,path:PathBuf,
  previous_buttons:u32,direct_down:Option<(Instant,GunInstance)>,direct_passthrough:bool,bomb_possible:bool,bomb_seen:bool,a_down:Option<(Instant,u32,u8)>,pending_tap:Option<(u8,Instant)>,hover:u32,hover_instance:Option<GunInstance>,hover_slot:u8,slot_since:Instant,last_candidate:u32,carried_check_at:Instant,carried_for:u32,badge_weapon:u32,badge_clip:u32,badge_reserve:u32,badge_show_at:Instant,badge_hide_at:Option<Instant>,badge_hide_delay:f32,badge_target:bool,hud_allowed:bool,scene_blocked:bool,law_at:Instant,law_values:Option<[u32;4]>,law_baseline:HashMap<u32,[u8;256]>,law_diff:Option<(Instant,HashMap<u32,[u8;256]>,[u32;4],[u32;4])>,law_heartbeat:Instant,heat_debug_last:Option<u64>,heat_debug_snapshot:HashMap<u32,[u8;256]>,incident_debug_last:Option<[u64;5]>,projectile_at:Instant,projectile_value:Option<[u64;2]>,near_value:Option<[u64;3]>,prompt_probe:Option<u8>,prompt_controls_value:Option<String>,prompt_baseline:Vec<u8>,prompt_diff:Option<(Instant,Vec<u8>,bool)>,icons_at:Instant,known_slots:[u32;8],observed_slots:[bool;8],preview_slot:u8,preview_id:u32,hud_at:Instant,hud_seen:HashMap<u32,(u32,u32)>,hud_roots_at:Instant,hud_trace_start:Option<Instant>,hud_bytes_at:Instant,hud_watch_at:Instant,hud_watch_changes:u32,hud_baseline:HashMap<u32,[u8;256]>,hud_diff:Option<(Instant,HashMap<u32,[u8;256]>,u32,u32)>,wheel_opened_at:Instant,wheel_closed_at:Option<Instant>,bumper_released_at:Option<Instant>,wheel_weapons:bool,keyboard_wheel_held:bool,icon_slots:[u32;8],
  vehicle_diag:Option<(bool,u32,bool,Option<u32>)>,vehicle_fire_held:bool,vehicle_start_clip:Option<u32>,vehicle_shots:u8,vehicle_pad:Option<(u32,u8,u8)>,rt_held:bool,shots:u8,shot_events:u8,previous_shot:bool,last_trigger_weapon:u32,
@@ -414,7 +431,8 @@ fn selector_click(h:Host,gun:u32){
  if !h.audio().play_pcm(7,48_000,1,samples,SETTINGS.get().map_or(0.35,|s|s.click_volume)){h.log(LogLevel::Warn,"select-fire click audio could not play");}
 
 }
-fn cycle_mode(h:Host,s:&mut State,target:Option<GunInstance>){if let (Some(owner),Some(item))=(s.character,target){let Some((name,burst))=weapon(item.gun)else{return};let mode=mode_for(s,Some(item)).next(burst);s.modes.insert((owner,item.gun,item.guid[0],item.guid[1]),mode);if let Err(e)=save(&s.path,&s.modes){h.log(LogLevel::Warn,&format!("Could not save fire mode: {e}"));}();if let Some(sender)=&s.click_sender{let _=sender.send(item.gun);}}}
+enum WorkerTask{Click(u32),Save(PathBuf,HashMap<(u32,u32,u64,u64),Mode>)}
+fn cycle_mode(h:Host,s:&mut State,target:Option<GunInstance>){if let (Some(owner),Some(item))=(s.character,target){let Some((_,burst))=weapon(item.gun)else{return};let mode=mode_for(s,Some(item)).next(burst);s.modes.insert((owner,item.gun,item.guid[0],item.guid[1]),mode);if let Some(sender)=&s.click_sender{let _=sender.send(WorkerTask::Click(item.gun));if sender.send(WorkerTask::Save(s.path.clone(),s.modes.clone())).is_err(){h.log(LogLevel::Warn,"Could not queue fire mode save");}}}}
 #[derive(Clone)]
 struct OverlaySnapshot {
  hud_allowed:bool,wheel:Option<bool>,badge_weapon:u32,badge_target:bool,badge_show_at:Instant,badge_hide_at:Option<Instant>,badge_hide_delay:f32,scene_blocked:bool,badge_clip:u32,badge_reserve:u32,law_values:Option<[u32;4]>,dispatch_near:bool,badge_mode:Mode,
@@ -439,11 +457,14 @@ fn plain_selector_chord(buttons:u32,wheel:bool)->bool{
  let allowed=PAD_DPAD_RIGHT|if wheel{PAD_LEFT_SHOULDER}else{0};
  buttons&!allowed==0
 }
-struct SelectFire{host:Host,state:Mutex<State>,overlay_cache:Mutex<Option<OverlaySnapshot>>,player_ready:AtomicBool,pad_block:AtomicU64,click_worker:Mutex<Option<std::thread::JoinHandle<()>>>}
+fn is_first_connected_pad(slot:u32,mut is_connected:impl FnMut(u32)->bool)->bool{
+ slot<4&&(0..slot).all(|i|!is_connected(i))
+}
+struct SelectFire{host:Host,state:Mutex<State>,overlay_cache:Mutex<Option<OverlaySnapshot>>,player_ready:AtomicBool,pad_block:AtomicU64,active_pad:AtomicU64,pad_reset:AtomicBool,click_worker:Mutex<Option<std::thread::JoinHandle<()>>>}
 impl NativeMod for SelectFire{
  const HAS_GAMEPAD_LISTENER:bool=true; const HAS_KEY_LISTENER:bool=true; const HAS_MOUSE_LISTENER:bool=true; const HAS_OVERLAY:bool=true;
- fn init(h:Host)->Result<Self,String>{if !supported_title(h.title_timestamp(),h.title_image_size()){return Err("Select Fire: unsupported title build; no hooks installed".into())}let config=settings_text(Path::new(h.data_dir()),Path::new(h.mod_dir()));let _=SETTINGS.set(parse_settings(&config));for id in [PED,SELECTED,SHOOTING,IN_VEHICLE,CURRENT_GUID,CLIP_AMMO,GUID_AT_ATTACH,INV_OF_PED,INV_ITEM]{if !h.natives().exists(id){return Err(format!("native {id:x} unavailable"))}}if !setup_ui(h){return Err("weapon wheel hooks unavailable".to_string())}let path=Path::new(h.data_dir()).join("fire-modes-by-instance.txt");let modes=load(&path);let (click_sender,click_receiver)=std::sync::mpsc::channel();let click_worker=std::thread::spawn(move || {while let Ok(gun)=click_receiver.recv(){selector_click(h,gun);}});h.log(LogLevel::Info,"Select Fire loaded.");Ok(Self{host:h,overlay_cache:Mutex::new(None),player_ready:AtomicBool::new(false),pad_block:AtomicU64::new(0),state:Mutex::new(State{click_sender:Some(click_sender),wheel:None,previous_wheel:false,weapon:0,in_vehicle:true,driver:None,character:None,held_instance:None,badge_instance:None,slot_instances:[None;8],instances_at:Instant::now()-Duration::from_secs(1),trunk_context:false,tree_probe_done:false,label_last:None,counter_last:None,guid_at:Instant::now(),guid_last:String::new(),modes,path,previous_buttons:0,direct_down:None,direct_passthrough:false,bomb_possible:false,bomb_seen:false,a_down:None,pending_tap:None,hover:0,hover_instance:None,hover_slot:0,slot_since:Instant::now(),last_candidate:0,carried_check_at:Instant::now(),carried_for:0,badge_weapon:0,badge_clip:0,badge_reserve:0,badge_show_at:Instant::now(),badge_hide_at:None,badge_hide_delay:0.15,badge_target:false,hud_allowed:false,scene_blocked:false,law_at:Instant::now(),law_values:None,law_baseline:HashMap::new(),law_diff:None,law_heartbeat:Instant::now(),heat_debug_last:None,heat_debug_snapshot:HashMap::new(),incident_debug_last:None,projectile_at:Instant::now(),projectile_value:None,near_value:None,prompt_probe:None,prompt_controls_value:None,prompt_baseline:Vec::new(),prompt_diff:None,icons_at:Instant::now(),known_slots:[0;8],observed_slots:[false;8],preview_slot:0,preview_id:0,hud_at:Instant::now(),hud_seen:HashMap::new(),hud_roots_at:Instant::now(),hud_trace_start:None,hud_bytes_at:Instant::now(),hud_watch_at:Instant::now(),hud_watch_changes:0,hud_baseline:HashMap::new(),hud_diff:None,wheel_opened_at:Instant::now(),wheel_closed_at:None,bumper_released_at:None,wheel_weapons:false,keyboard_wheel_held:false,icon_slots:[0;8],vehicle_diag:None,vehicle_fire_held:false,vehicle_start_clip:None,vehicle_shots:0,vehicle_pad:None,rt_held:false,shots:0,shot_events:0,previous_shot:false,last_trigger_weapon:0,hand_probe_at:Instant::now()-Duration::from_secs(1),hand_probe_last:None,mouse_held:false,mouse_start_clip:None,mouse_shots:0,start:Instant::now(),clip:None,start_clip:None,blocked_logged:false}),click_worker:Mutex::new(Some(click_worker))})}
- fn shutdown(&self){self.pad_block.store(0,Ordering::Release);MOUSE_KEY_BLOCK.store(0,Ordering::Release);if let Ok(mut s)=self.state.lock(){s.click_sender.take();}if let Ok(mut worker)=self.click_worker.lock(){if let Some(worker)=worker.take(){let _=worker.join();}}}
+ fn init(h:Host)->Result<Self,String>{if !supported_title(h.title_timestamp(),h.title_image_size()){return Err("Select Fire: unsupported title build; no hooks installed".into())}let config=settings_text(Path::new(h.data_dir()),Path::new(h.mod_dir()));let _=SETTINGS.set(parse_settings(&config));for id in [PED,SELECTED,SHOOTING,IN_VEHICLE,CURRENT_GUID,CLIP_AMMO,GUID_AT_ATTACH,INV_OF_PED,INV_ITEM]{if !h.natives().exists(id){return Err(format!("native {id:x} unavailable"))}}if !setup_ui(h){return Err("weapon wheel hooks unavailable".to_string())}let path=Path::new(h.data_dir()).join("fire-modes-by-instance.txt");let modes=load(&path);let (click_sender,click_receiver)=std::sync::mpsc::channel();let click_worker=std::thread::spawn(move || {while let Ok(task)=click_receiver.recv(){match task{WorkerTask::Click(gun)=>selector_click(h,gun),WorkerTask::Save(path,modes)=>if let Err(e)=save(&path,&modes){h.log(LogLevel::Warn,&format!("Could not save fire mode: {e}"));}}}});h.log(LogLevel::Info,"Select Fire loaded.");Ok(Self{host:h,overlay_cache:Mutex::new(None),player_ready:AtomicBool::new(false),pad_block:AtomicU64::new(0),active_pad:AtomicU64::new(4),pad_reset:AtomicBool::new(false),state:Mutex::new(State{click_sender:Some(click_sender),wheel:None,previous_wheel:false,weapon:0,in_vehicle:true,driver:None,character:None,held_instance:None,badge_instance:None,slot_instances:[None;8],instances_at:Instant::now()-Duration::from_secs(1),trunk_context:false,tree_probe_done:false,label_last:None,counter_last:None,guid_at:Instant::now(),guid_last:String::new(),modes,path,previous_buttons:0,direct_down:None,direct_passthrough:false,bomb_possible:false,bomb_seen:false,a_down:None,pending_tap:None,hover:0,hover_instance:None,hover_slot:0,slot_since:Instant::now(),last_candidate:0,carried_check_at:Instant::now(),carried_for:0,badge_weapon:0,badge_clip:0,badge_reserve:0,badge_show_at:Instant::now(),badge_hide_at:None,badge_hide_delay:0.15,badge_target:false,hud_allowed:false,scene_blocked:false,law_at:Instant::now(),law_values:None,law_baseline:HashMap::new(),law_diff:None,law_heartbeat:Instant::now(),heat_debug_last:None,heat_debug_snapshot:HashMap::new(),incident_debug_last:None,projectile_at:Instant::now(),projectile_value:None,near_value:None,prompt_probe:None,prompt_controls_value:None,prompt_baseline:Vec::new(),prompt_diff:None,icons_at:Instant::now(),known_slots:[0;8],observed_slots:[false;8],preview_slot:0,preview_id:0,hud_at:Instant::now(),hud_seen:HashMap::new(),hud_roots_at:Instant::now(),hud_trace_start:None,hud_bytes_at:Instant::now(),hud_watch_at:Instant::now(),hud_watch_changes:0,hud_baseline:HashMap::new(),hud_diff:None,wheel_opened_at:Instant::now(),wheel_closed_at:None,bumper_released_at:None,wheel_weapons:false,keyboard_wheel_held:false,icon_slots:[0;8],vehicle_diag:None,vehicle_fire_held:false,vehicle_start_clip:None,vehicle_shots:0,vehicle_pad:None,rt_held:false,shots:0,shot_events:0,previous_shot:false,last_trigger_weapon:0,hand_probe_at:Instant::now()-Duration::from_secs(1),hand_probe_last:None,mouse_held:false,mouse_start_clip:None,mouse_shots:0,start:Instant::now(),clip:None,start_clip:None,blocked_logged:false}),click_worker:Mutex::new(Some(click_worker))})}
+ fn shutdown(&self){UI_WANTED.store(0,Ordering::Release);self.pad_block.store(0,Ordering::Release);MOUSE_KEY_BLOCK.store(0,Ordering::Release);self.state.lock().unwrap_or_else(|e|e.into_inner()).click_sender.take();if let Some(worker)=self.click_worker.lock().unwrap_or_else(|e|e.into_inner()).take(){let _=worker.join();}}
  fn tick(&self,_:u32,_:f64,ready:bool){
   self.player_ready.store(ready,Ordering::Release);
   if !ready||!self.host.natives().on_script_thread(){return}
@@ -566,9 +587,17 @@ impl NativeMod for SelectFire{
   false
  }
  fn on_gamepad(&self,slot:u32,connected:bool,p:&mut Pad)->u32{
-  if slot!=0{return 0}if !connected{self.pad_block.store(0,Ordering::Release);}
+  if slot>=4{return 0}
+  let slot=slot as u64;
+  if connected&&self.active_pad.load(Ordering::Acquire)==4 {
+   if !is_first_connected_pad(slot as u32,|i|self.host.input().pad_state(i).is_some()){return 0}
+   let _=self.active_pad.compare_exchange(4,slot,Ordering::AcqRel,Ordering::Acquire);
+  }
+  if self.active_pad.load(Ordering::Acquire)!=slot{return 0}
+  if !connected{self.pad_block.store(0,Ordering::Release);self.pad_reset.store(true,Ordering::Release);self.active_pad.store(4,Ordering::Release);}
   let Ok(mut s)=self.state.try_lock()else{if connected{apply_cached_pad_filter(p,self.pad_block.load(Ordering::Acquire));}return 0};
-  if !connected{s.previous_buttons=0;s.direct_down=None;s.direct_passthrough=false;s.vehicle_fire_held=false;s.vehicle_start_clip=None;s.vehicle_shots=0;s.a_down=None;s.pending_tap=None;s.rt_held=false;s.shots=0;s.shot_events=0;return 0}
+  if self.pad_reset.swap(false,Ordering::AcqRel){s.previous_buttons=0;s.direct_down=None;s.direct_passthrough=false;s.vehicle_fire_held=false;s.vehicle_start_clip=None;s.vehicle_shots=0;s.a_down=None;s.pending_tap=None;s.rt_held=false;s.shots=0;s.shot_events=0;}
+  if !connected{return 0}
   let b=p.buttons;let physical_rt=p.right_trigger;let wheel_chord=plain_selector_chord(b,true);if s.in_vehicle{let diag=(b,(p.left_trigger*10.0).round() as u8,(p.right_trigger*10.0).round() as u8);if s.vehicle_pad!=Some(diag){();s.vehicle_pad=Some(diag);}}else{s.vehicle_pad=None;}let was_lb=s.previous_buttons&PAD_LEFT_SHOULDER!=0;let lb_now=b&PAD_LEFT_SHOULDER!=0;
   if lb_now&&!was_lb{s.bumper_released_at=None;s.wheel_closed_at=None;UI_INITIAL_ALLOWED.store(true,Ordering::Release);}else if was_lb&&!lb_now{s.bumper_released_at=if s.wheel==Some(true)&&s.wheel_weapons{Some(Instant::now())}else{None};}
   if !lb_now||p.right_x.abs()>0.30||p.right_y.abs()>0.30||p.left_trigger>0.25||p.right_trigger>0.25{UI_INITIAL_ALLOWED.store(false,Ordering::Release);}
@@ -608,6 +637,7 @@ impl NativeMod for SelectFire{
 }
 declare_mod!(SelectFire);
 #[cfg(test)]mod tests{use super::*;
+ #[test]fn chooses_first_connected_controller_in_any_supported_slot(){assert!(is_first_connected_pad(0,|_|false));assert!(is_first_connected_pad(2,|_|false));assert!(!is_first_connected_pad(2,|i|i==1));assert!(!is_first_connected_pad(4,|_|false));}
  #[test]fn cached_pad_filter_keeps_trigger_and_vehicle_shoulder_blocked_during_contention(){let mut pad=Pad{buttons:PAD_RIGHT_SHOULDER,right_trigger:1.0,..Default::default()};apply_cached_pad_filter(&mut pad,PAD_BLOCK_RT|PAD_BLOCK_RB);assert_eq!(pad.right_trigger,0.0);assert_eq!(pad.buttons&PAD_RIGHT_SHOULDER,0);}
  #[test]fn selector_chords_do_not_consume_other_shortcuts(){use pengvin_mod::input::PAD_RIGHT_THUMB;assert!(plain_selector_chord(PAD_DPAD_RIGHT,false));assert!(plain_selector_chord(PAD_LEFT_SHOULDER|PAD_DPAD_RIGHT,true));assert!(!plain_selector_chord(PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,false));assert!(!plain_selector_chord(PAD_RIGHT_THUMB|PAD_DPAD_RIGHT,false));assert!(!plain_selector_chord(PAD_LEFT_SHOULDER|PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,true));let mut pad=Pad{buttons:PAD_RIGHT_SHOULDER|PAD_DPAD_RIGHT,..Default::default()};apply_cached_pad_filter(&mut pad,PAD_BLOCK_RIGHT);assert_ne!(pad.buttons&PAD_DPAD_RIGHT,0);}
  #[test]fn seated_wheel_is_not_mistaken_for_trunk(){assert!(!storage_wheel_candidate(Some(true),0x58a6daa2,1,0,12));assert!(storage_wheel_candidate(Some(false),0x58a6daa2,1,0,12));assert!(storage_wheel_candidate(None,0x58a6daa2,1,0,12));assert!(!storage_wheel_candidate(Some(false),0x58a6daa2,1,0,1));assert!(!storage_wheel_candidate(Some(false),0x58a6daa2,1,u32::MAX,12));}

@@ -60,7 +60,7 @@ The `package/` directory then contains the installable layout. The mod's assets 
 - The seated vehicle-wheel fix avoids mistaking a motorbike wheel for a trunk. Identifying duplicate copies before equipping them remains an unresolved edge case.
 - Appearance/heat HUD positioning is based on observed game state. Rare incidental events may cause an incorrect vertical shift.
 - Compatibility and behavior on game or PengVIn versions other than those listed above have not been established.
-- The controller binding is not yet configurable. Keyboard customization supports a single letter or digit, without modifiers.
+- The controller binding is not yet configurable. Keyboard customization supports a single letter or digit, without modifiers. The first connected controller is used; multi-controller handoff has not been tested in game. A medium-length D-pad right press can both switch fire mode and reach the character-switch control.
 - Tested with the offline PengVIn 0.3.1 build; compatibility with newer versions remains to be verified.
 
 ## Licensing and credits

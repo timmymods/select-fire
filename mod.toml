@@ -1,6 +1,7 @@
 name = "Select Fire"
-version = "0.1.3"
+version = "0.1.4"
 author = "Select Fire contributors"
 description = "Selectable semi-auto and burst fire for compatible weapons"
 library = "libselect_fire.so"
 enabled = false
+abi = "1.2"
